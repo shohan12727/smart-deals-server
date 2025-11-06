@@ -28,15 +28,16 @@ const varifyFirebaseToken = async (req, res, next) => {
     return res.status(401).send({ message: "Unauthorized access 1" });
   }
   const token = req.headers.authorization.split(" ")[1];
-//   console.log(token);
-  
+  //   console.log(token);
+
   if (!token) {
     return res.status(401).send({ message: "unauthorized access 2" });
   }
-
+  // varify token
   try {
     const userInfo = await admin.auth().verifyIdToken(token);
-    console.log(userInfo);
+    console.log("headers", req);
+    req.token_email = userInfo.email;
     next();
   } catch (err) {
     console.log("invalid token", err);
@@ -152,6 +153,9 @@ async function run() {
       const email = req.query.email;
       const query = {};
       if (email) {
+        if (email !== req.token_email) {
+          return res.status(403).send({ message: "Forbidden Access" });
+        }
         query.buyer_email = email;
       }
 
@@ -160,7 +164,7 @@ async function run() {
       res.send(result);
     });
 
-    app.get("/products/bids/:productId", async (req, res) => {
+    app.get("/products/bids/:productId", varifyFirebaseToken, async (req, res) => {
       const productId = req.params.productId;
       const query = { product: productId };
       const cursor = bidsCollection.find(query).sort({ bid_price: -1 });
